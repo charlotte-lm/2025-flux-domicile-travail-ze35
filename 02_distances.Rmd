@@ -1,0 +1,170 @@
+---
+title: "2. Mobilité domicile-travail : distances moyennes et médianes des flux inter-zones d'emploi"
+output:
+  github_document:
+    toc: true
+    toc_depth: 2
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+	echo = TRUE,
+	message = FALSE,
+	warning = FALSE
+)
+```
+
+## Objectifs, périmètres et sources
+
+Ce document vise à estimer les distances moyennes et médianes parcourues par les actifs travaillant dans une autre zone d'emploi que celle de leur commune de résidence.
+
+Il mobilise deux jeux de données :  
+- la table des flux inter-ZE (hors intra-ZE) produite dans le script 1 (`flux.Rmd`)
+- le référentiel de l'IGN [Centroïdes des communes 2020 avec Droms rapprochés](https://www.data.gouv.fr/datasets/contours-des-communes-de-france-simplifie-avec-regions-et-departement-doutre-mer-rapproches?resource_id=656259f2-7e5c-4517-9da0-c004b7de7052)
+
+Les fichiers sources sont enregistrés dans les dossier `data/` et `res/`:  
+- data/p-com2020.zip/p_com2020.shp
+- res/mobilite-ze.rds
+
+## Configuration
+
+### Packages
+
+```{r packages}
+library(sf)
+library(dplyr)
+library(spatstat.geom)
+```
+
+### Variables
+
+Zones d'emplois 2020 comprenant une commune d'Ille-et-Vilaine ont été sélectionnées : Rennes (5315), Saint-Malo (5317), Vitré (5319), Redon (0062), Fougères (5305) et Ploërmel (5311).
+
+```{r selection-ZE}
+ze_35_select <- c("5315", "5317", "5319", "0062", "5305", "5311")
+```
+
+## Import des données et préparation des données
+
+### Flux inter-ZE
+
+#### Import rds
+
+```{r import-mobilite-ze}
+mobilite_ze <- readRDS("res/mobilite-ze.rds")
+head(mobilite_ze)
+```
+
+#### Sélection ZE
+
+Sélection des ZE cibles, hors flux intra-ZE.
+
+```{r select-ze-35}
+mobilite_ze_35 <- mobilite_ze %>% 
+  filter(
+    ZE_travail %in% ze_35_select, 
+    ZE_travail != ZE_domicile)
+```
+
+### Centroïdes des communes
+
+#### Import via vsizip
+```{r import-communes}
+communes_centroides <- st_read("/vsizip/data/p-com2020.zip/p_com2020.shp")
+head(communes_centroides)
+```
+
+#### Reprojection 2154
+
+```{r reprojection-2154}
+communes_centroides <- st_transform(communes_centroides, 2154)
+```
+
+#### Suppression des espaces superflus (spéciaux, multiples et extrémités)
+
+```{r suppression-espace-libgeo}
+communes_centroides <- communes_centroides %>%
+  dplyr::mutate(
+    libgeo = trimws(gsub("\\s+", " ", gsub("[\u00A0\u200B\uFEFF]", " ", libgeo)))
+  )
+```
+## Jointure géométries
+
+### Ajout centroides sur mobilite_ze_35
+
+```{r jointure-centroides}
+mobilite_ze_35_centroides <- mobilite_ze_35 %>%
+  left_join(
+    communes_centroides %>%
+      select(codgeo, geometry) %>% 
+      distinct(codgeo, .keep_all = TRUE), 
+    by = c("CODGEO" = "codgeo")
+    ) %>%
+  rename(geom_depart = geometry) %>%
+  left_join(
+    communes_centroides %>% 
+      select(codgeo, geometry) %>% 
+      distinct(codgeo, .keep_all = TRUE), 
+    by = c("DCLT" = "codgeo")
+    ) %>%
+  rename(geom_arrivee = geometry)
+```
+
+### Verif
+
+```{r tests-1}
+nb_geom_manquantes <- sum(
+  lengths(mobilite_ze_35_centroides$geom_depart) == 0 |
+    lengths(mobilite_ze_35_centroides$geom_arrivee) == 0
+)
+
+cat("Nombre d'entités sans géométries : ", nb_geom_manquantes)
+
+rm(nb_geom_manquantes)
+```
+
+
+## Calcul des distances
+
+La distance prise en compte est la distance euclidienne de centroïde à centroïde, elle ne reflète donc pas correctement la distance réelle parcourue par les actifs.
+
+### Distance euclidienne de commune à commune (centroïdes IGN), en mètres
+
+```{r calcul_distances}
+mobilite_ze_35_centroides_dist <- mobilite_ze_35_centroides %>%
+    mutate(distance = as.numeric(
+      st_distance(
+        st_sfc(geom_depart, crs = 2154), 
+        st_sfc(geom_arrivee, crs = 2154), 
+        by_element = TRUE)))
+```
+
+### Verif
+
+```{r tests-2}
+nb_dist_manquantes <- sum(lengths(mobilite_ze_35_centroides_dist$distance) == 0 | is.na(mobilite_ze_35_centroides_dist$distance))
+
+cat("Nombre d'entités sans distance : ", nb_dist_manquantes)
+
+rm(nb_dist_manquantes)
+```
+
+## Calcul des moyennes et médianes par ZE
+
+```{r calcul-moyenne-mediane}
+mobilite_ze_35_ag_dist <- mobilite_ze_35_centroides_dist %>%
+  filter(!is.na(distance), !is.na(NBFLUX_C20_ACTOCC15P), NBFLUX_C20_ACTOCC15P > 0) %>%
+  group_by(ZE_travail) %>%
+  summarise(
+    moyenne_ponderee = sum(distance * NBFLUX_C20_ACTOCC15P) / sum(NBFLUX_C20_ACTOCC15P),
+    mediane_ponderee = weighted.median(distance, NBFLUX_C20_ACTOCC15P),
+    flux_autre_ze = sum(NBFLUX_C20_ACTOCC15P)
+  ) %>%
+  ungroup()
+
+knitr::kable(
+  mobilite_ze_35_ag_dist, 
+  digits = 0,
+  col.names = c("ZE travail", "Dist. moyenne", "Dist. médiane", "Nb actifs autre ZE")
+  )
+```
