@@ -9,8 +9,6 @@ Traitements sous R des flux domicile-travail entrants et des distances parcourue
 - `data/` *(non versionné)* : données sources brutes (Insee, IGN).
 - `res/` *(non versionné)* : tables intermédiaires et exports générés.
 
-## Configuration
-
 ### Sources des données
 
 Les données brutes ne sont pas hébergées sur ce dépôt et doivent être placées dans le dossier `data/` avant exécution :
@@ -27,7 +25,7 @@ fichier : `data/zones_emploi.csv`
 source : https://www.data.gouv.fr/datasets/contours-des-communes-de-france-simplifie-avec-regions-et-departement-doutre-mer-rapproches?resource_id=656259f2-7e5c-4517-9da0-c004b7de7052
 fichier : `data/p-com2020.zip`
 
-### Packages
+### Configuration
 
 **Packages R à installer au préalable :**
 - **`dplyr`**
@@ -36,7 +34,3 @@ fichier : `data/p-com2020.zip`
 - **`spatstat.geom`**
 - **`knitr`**
 - **`rmarkdown`**
-
-## Limites méthodologiques
-
-La distance prise en compte est la distance euclidienne de centroïde à centroïde, elle ne reflète donc pas la distance routière réelle parcourue par les actifs.
