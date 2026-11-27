@@ -1,5 +1,5 @@
 ---
-title: "2. Mobilité domicile-travail : distances moyennes et médianes des flux inter-zones d'emploi"
+title: "Mobilité domicile-travail - 2. Distances moyennes et médianes des flux inter-zones d'emploi"
 output:
   github_document:
     toc: true

@@ -1,4 +1,4 @@
-2. Mobilité domicile-travail : distances moyennes et médianes des flux
+Mobilité domicile-travail - 2. Distances moyennes et médianes des flux
 inter-zones d’emploi
 ================
 
@@ -24,9 +24,8 @@ avec Droms
 rapprochés](https://www.data.gouv.fr/datasets/contours-des-communes-de-france-simplifie-avec-regions-et-departement-doutre-mer-rapproches?resource_id=656259f2-7e5c-4517-9da0-c004b7de7052)
 
 Les fichiers sources sont enregistrés dans les dossier `data/` et
-`res/`:  
-- data/p-com2020.zip/p_com2020.shp 
-- res/mobilite-ze.rds
+`res/`:\
+- data/p-com2020.zip/p_com2020.shp - res/mobilite-ze.rds
 
 ## Configuration
 
@@ -181,7 +180,11 @@ rm(nb_geom_manquantes)
 
 ## Calcul des distances
 
-### Distance de commune à commune (centroïdes IGN), en mètres
+La distance prise en compte est la distance euclidienne de centroïde à
+centroïde, elle ne reflète donc pas correctement la distance réelle
+parcourue par les actifs.
+
+### Distance euclidienne de commune à commune (centroïdes IGN), en mètres
 
 ``` r
 mobilite_ze_35_centroides_dist <- mobilite_ze_35_centroides %>%
